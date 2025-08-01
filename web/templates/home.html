@@ -1,0 +1,229 @@
+{{template "layout.html" .}}
+
+{{define "content"}}
+<div style="height: 100%; display: flex; flex-direction: column;">
+    <!-- Quick Stats Bar -->
+    <div style="background: white; border: 1px solid #e0e0e0; padding: 8px; margin-bottom: 10px; border-radius: 2px;">
+        <div style="display: flex; gap: 20px; font-size: 10px;">
+            <div class="stat-item">
+                <span style="color: #666;">Total Modules:</span>
+                <strong>{{len .modules}}</strong>
+            </div>
+            <div class="stat-item">
+                <span style="color: #666;">Active User:</span>
+                <strong>{{.user.GetFullName}}</strong>
+            </div>
+            <div class="stat-item">
+                <span style="color: #666;">Last Login:</span>
+                <strong>{{if .user.LastLogin}}{{.user.LastLogin.Format "02/01/2006 15:04"}}{{else}}First Login{{end}}</strong>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard Content -->
+    <div style="flex: 1; display: flex; gap: 10px; overflow: hidden;">
+        <!-- Left Panel - Modules -->
+        <div style="flex: 1; display: flex; flex-direction: column;">
+            <div class="panel">
+                <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Available Modules</span>
+                    {{if .is_admin}}
+                    <a href="/admin/modules" class="btn btn-sm">Manage</a>
+                    {{end}}
+                </div>
+                <div class="panel-body" style="padding: 5px; max-height: 300px; overflow-y: auto;">
+                    {{if .modules}}
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px;">
+                        {{range .modules}}
+                        <div class="module-card" onclick="openModule('{{.ModuleCode}}')" style="
+                            border: 1px solid #e0e0e0; 
+                            padding: 10px; 
+                            border-radius: 3px; 
+                            cursor: pointer; 
+                            text-align: center;
+                            background: white;
+                            transition: all 0.2s;
+                        ">
+                            <div style="font-size: 20px; margin-bottom: 5px; color: {{.Color}};">
+                                {{if .Icon}}📊{{else}}📁{{end}}
+                            </div>
+                            <div style="font-size: 11px; font-weight: bold; margin-bottom: 2px;">{{.ModuleName}}</div>
+                            <div style="font-size: 9px; color: #666;">{{.ModuleCode}}</div>
+                        </div>
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div style="text-align: center; color: #666; padding: 20px; font-size: 11px;">
+                        No modules available. {{if .is_admin}}<a href="/admin/modules">Create your first module</a>{{else}}Contact your administrator.{{end}}
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            {{if .is_admin}}
+            <div class="panel">
+                <div class="panel-header">Quick Admin Actions</div>
+                <div class="panel-body" style="padding: 8px;">
+                    <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                        <a href="/admin/modules/create" class="btn btn-sm btn-primary">New Module</a>
+                        <a href="/admin/entities/create" class="btn btn-sm btn-success">New Entity</a>
+                        <a href="/admin/users/create" class="btn btn-sm">New User</a>
+                        <a href="/admin/roles" class="btn btn-sm">Manage Roles</a>
+                    </div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+
+        <!-- Right Panel - Recent Activity & System Info -->
+        <div style="width: 280px; display: flex; flex-direction: column; gap: 10px;">
+            <!-- Recent Activity -->
+            <div class="panel" style="flex: 1;">
+                <div class="panel-header">Recent Activity</div>
+                <div class="panel-body" style="padding: 5px; overflow-y: auto;">
+                    <div id="recent-activity" style="font-size: 10px;">
+                        <div class="activity-item" style="padding: 4px 8px; border-bottom: 1px solid #f0f0f0;">
+                            <div style="font-weight: bold;">Welcome to ERP System!</div>
+                            <div style="color: #666;">{{.user.CreatedAt.Format "02/01/2006 15:04"}}</div>
+                        </div>
+                        <div class="activity-item" style="padding: 4px 8px; border-bottom: 1px solid #f0f0f0;">
+                            <div>System initialized</div>
+                            <div style="color: #666;">{{.user.CreatedAt.Format "02/01/2006"}}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Information -->
+            <div class="panel">
+                <div class="panel-header">System Information</div>
+                <div class="panel-body" style="padding: 8px; font-size: 10px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #666;">Version:</span>
+                        <strong>1.0.0</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #666;">Database:</span>
+                        <strong>SQLite</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                        <span style="color: #666;">Your Role:</span>
+                        <strong>{{if .is_admin}}Administrator{{else}}User{{end}}</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between;">
+                        <span style="color: #666;">Status:</span>
+                        <span class="status-active">Online</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Help & Support -->
+            <div class="panel">
+                <div class="panel-header">Help & Support</div>
+                <div class="panel-body" style="padding: 8px;">
+                    <div style="font-size: 10px; line-height: 1.4;">
+                        <p style="margin-bottom: 8px;"><strong>Getting Started:</strong></p>
+                        <ul style="margin-left: 15px; margin-bottom: 8px;">
+                            {{if .is_admin}}
+                            <li>Create modules to organize your data</li>
+                            <li>Define entities (tables) within modules</li>
+                            <li>Add fields to entities</li>
+                            <li>Configure forms for data entry</li>
+                            <li>Set up user permissions</li>
+                            {{else}}
+                            <li>Click on modules to access data</li>
+                            <li>Use forms to enter and edit records</li>
+                            <li>Search and filter records easily</li>
+                            {{end}}
+                        </ul>
+                        <p style="color: #666; font-size: 9px;">
+                            Use Ctrl+N for quick record creation in data views.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .module-card:hover {
+        border-color: #0073e6 !important;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .stat-item {
+        padding: 2px 8px;
+        background: #f8f9fa;
+        border-radius: 2px;
+    }
+
+    .activity-item:last-child {
+        border-bottom: none;
+    }
+
+    .activity-item:hover {
+        background: #f9f9f9;
+    }
+</style>
+
+<script>
+    function openModule(moduleCode) {
+        // For now, redirect to a placeholder
+        // In full implementation, this would show module entities
+        window.location.href = '/data/' + moduleCode;
+    }
+
+    // Load recent activity via AJAX
+    function loadRecentActivity() {
+        // Placeholder for loading recent activity
+        // This would typically make an API call to get recent user activities
+    }
+
+    // Auto-refresh activity every 30 seconds
+    setInterval(loadRecentActivity, 30000);
+
+    // Welcome animation
+    document.addEventListener('DOMContentLoaded', function() {
+        const moduleCards = document.querySelectorAll('.module-card');
+        moduleCards.forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(10px)';
+            setTimeout(() => {
+                card.style.transition = 'all 0.3s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+
+        // Show welcome message for first-time users
+        {{if and .user.LastLogin (not .user.LastLogin)}}
+        setTimeout(() => {
+            alert('Welcome to ERP System!\n\nThis is your first login. ' + 
+                  {{if .is_admin}}'As an administrator, you can start by creating modules and entities.'{{else}}'Please contact your administrator to set up modules for you.'{{end}});
+        }, 1000);
+        {{end}}
+    });
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function(e) {
+        // Alt+M to go to modules
+        if (e.altKey && e.key === 'm') {
+            e.preventDefault();
+            {{if .is_admin}}
+            window.location.href = '/admin/modules';
+            {{end}}
+        }
+        
+        // Alt+U to go to users
+        if (e.altKey && e.key === 'u') {
+            e.preventDefault();
+            {{if .is_admin}}
+            window.location.href = '/admin/users';
+            {{end}}
+        }
+    });
+</script>
+{{end}}

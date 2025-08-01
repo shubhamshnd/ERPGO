@@ -1,0 +1,602 @@
+{{template "layout.html" .}}
+
+{{define "content"}}
+<div style="height: 100%; display: flex; flex-direction: column;">
+    <!-- Breadcrumb & Entity Info -->
+    <div style="background: white; border: 1px solid #e0e0e0; padding: 8px 15px; margin-bottom: 10px; border-radius: 2px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 10px; color: #666; margin-bottom: 2px;">
+                    <a href="/admin/entities" style="color: #0073e6; text-decoration: none;">Entities</a> > Fields
+                </div>
+                <div style="font-size: 14px; font-weight: bold;">{{.entity.EntityName}} Fields</div>
+                <div style="font-size: 10px; color: #666;">
+                    Module: {{.entity.Module.ModuleName}} | Table: <code>{{.entity.TableName}}</code>
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <a href="/admin/entities/{{.entity.ID}}/forms" class="btn btn-sm">Manage Forms</a>
+                <a href="/data/{{.entity.EntityCode}}" class="btn btn-sm btn-success">View Data</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="toolbar-left">
+            <h2 style="font-size: 14px; margin: 0;">Field Definitions</h2>
+            <span style="font-size: 10px; color: #666;">({{len .fields}} fields)</span>
+        </div>
+        <div class="toolbar-right">
+            <button onclick="createField()" class="btn btn-primary btn-sm">
+                <span style="font-size: 10px;">➕</span> Add Field
+            </button>
+            <button onclick="reorderFields()" class="btn btn-sm">
+                <span style="font-size: 10px;">🔄</span> Reorder
+            </button>
+        </div>
+    </div>
+
+    <!-- Fields Table -->
+    <div style="flex: 1; overflow-y: auto;">
+        {{if .fields}}
+        <table class="table" id="fields-table">
+            <thead>
+                <tr>
+                    <th style="width: 30px;">Order</th>
+                    <th style="width: 120px;">Field Code</th>
+                    <th style="width: 150px;">Field Name</th>
+                    <th style="width: 80px;">Data Type</th>
+                    <th style="width: 60px;">Length</th>
+                    <th style="width: 40px;">Req'd</th>
+                    <th style="width: 40px;">Unique</th>
+                    <th>Lookup/Options</th>
+                    <th style="width: 50px;">Status</th>
+                    <th style="width: 100px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="fields-tbody">
+                {{range .fields}}
+                <tr id="field-{{.ID}}" data-field-id="{{.ID}}">
+                    <td style="text-align: center;">
+                        <span style="font-size: 10px; color: #666;">{{.SortOrder}}</span>
+                    </td>
+                    <td>
+                        <code style="background: #f5f5f5; padding: 1px 3px; font-size: 10px;">{{.FieldCode}}</code>
+                        <div style="font-size: 8px; color: #666;">{{.DatabaseColumn}}</div>
+                    </td>
+                    <td>
+                        <div style="font-weight: bold; font-size: 11px;">{{.FieldName}}</div>
+                        {{if .FieldGroup}}
+                        <div style="font-size: 9px; color: #666;">Group: {{.FieldGroup}}</div>
+                        {{end}}
+                    </td>
+                    <td>
+                        <span class="data-type-badge" style="
+                            background: {{if eq .DataType "string"}}#e3f2fd{{else if eq .DataType "number"}}#f3e5f5{{else if eq .DataType "date"}}#e8f5e8{{else if eq .DataType "lookup"}}#fff3e0{{else}}#f5f5f5{{end}};
+                            color: {{if eq .DataType "string"}}#0277bd{{else if eq .DataType "number"}}#7b1fa2{{else if eq .DataType "date"}}#2e7d32{{else if eq .DataType "lookup"}}#f57c00{{else}}#666{{end}};
+                            padding: 1px 4px; border-radius: 2px; font-size: 9px; font-weight: bold;
+                        ">{{.DataType}}</span>
+                    </td>
+                    <td style="text-align: center;">
+                        {{if .MaxLength}}
+                        <span style="font-size: 10px;">{{.MaxLength}}</span>
+                        {{else if .DecimalPlaces}}
+                        <span style="font-size: 10px;">{{.DecimalPlaces}}dp</span>
+                        {{else}}
+                        <span style="font-size: 10px; color: #ccc;">-</span>
+                        {{end}}
+                    </td>
+                    <td style="text-align: center;">
+                        {{if .IsRequired}}
+                        <span style="color: #dc3545; font-weight: bold; font-size: 12px;">*</span>
+                        {{else}}
+                        <span style="color: #ccc; font-size: 10px;">-</span>
+                        {{end}}
+                    </td>
+                    <td style="text-align: center;">
+                        {{if .IsUnique}}
+                        <span style="color: #0073e6; font-weight: bold; font-size: 10px;">U</span>
+                        {{else}}
+                        <span style="color: #ccc; font-size: 10px;">-</span>
+                        {{end}}
+                    </td>
+                    <td>
+                        {{if eq .DataType "lookup"}}
+                        <div style="font-size: 10px;">
+                            {{if .LookupEntity}}
+                            <strong>{{.LookupEntity.EntityName}}</strong><br>
+                            <span style="color: #666;">Display: {{.LookupDisplayField}}</span>
+                            {{else}}
+                            <span style="color: #dc3545;">Invalid Lookup</span>
+                            {{end}}
+                        </div>
+                        {{else if .ListValues}}
+                        <div style="font-size: 9px; color: #666;">
+                            Static Options
+                        </div>
+                        {{else if .DefaultValue}}
+                        <div style="font-size: 9px; color: #666;">
+                            Default: {{.DefaultValue}}
+                        </div>
+                        {{else}}
+                        <span style="color: #ccc; font-size: 10px;">-</span>
+                        {{end}}
+                    </td>
+                    <td style="text-align: center;">
+                        {{if .IsActive}}
+                        <span class="status-active" style="font-size: 10px;">Active</span>
+                        {{else}}
+                        <span class="status-inactive" style="font-size: 10px;">Inactive</span>
+                        {{end}}
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 2px;">
+                            <button onclick="editField({{.ID}})" class="btn btn-sm" title="Edit Field">
+                                <span style="font-size: 9px;">✏️</span>
+                            </button>
+                            {{if not (or (eq .FieldCode "ID") (eq .FieldCode "CREATED_AT") (eq .FieldCode "UPDATED_AT"))}}
+                            <button onclick="deleteField({{.ID}}, '{{.FieldName}}')" class="btn btn-sm btn-danger" title="Delete Field">
+                                <span style="font-size: 9px;">🗑️</span>
+                            </button>
+                            {{end}}
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        {{else}}
+        <div style="text-align: center; padding: 40px; color: #666;">
+            <div style="font-size: 24px; margin-bottom: 10px;">🏗️</div>
+            <h3 style="font-size: 14px; margin-bottom: 5px;">No Fields Defined</h3>
+            <p style="font-size: 11px; margin-bottom: 15px;">Add fields to define the structure of your entity.</p>
+            <button onclick="createField()" class="btn btn-primary">Add First Field</button>
+        </div>
+        {{end}}
+    </div>
+</div>
+
+<!-- Field Form Modal -->
+<div id="field-modal" class="modal-overlay">
+    <div class="modal" style="width: 650px; max-height: 95vh;">
+        <div class="modal-header">
+            <span id="field-modal-title">Add Field</span>
+            <button onclick="closeFieldModal()" style="float: right; background: none; border: none; font-size: 16px; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body" style="max-height: 75vh; overflow-y: auto;">
+            <form id="field-form">
+                <input type="hidden" id="field-id" name="id">
+                
+                <!-- Basic Field Information -->
+                <div class="panel" style="margin-bottom: 10px;">
+                    <div class="panel-header">Basic Information</div>
+                    <div class="panel-body" style="padding: 10px;">
+                        <div class="form-row">
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label" for="field-code">Field Code *</label>
+                                    <input type="text" id="field-code" name="field_code" class="form-control" 
+                                           placeholder="e.g., VESSEL_NAME" maxlength="100" required
+                                           style="text-transform: uppercase;">
+                                    <small style="font-size: 9px; color: #666;">Unique identifier (A-Z, 0-9, _)</small>
+                                </div>
+                            </div>
+                            <div class="form-col-2">
+                                <div class="form-group">
+                                    <label class="form-label" for="field-name">Field Name *</label>
+                                    <input type="text" id="field-name" name="field_name" class="form-control" 
+                                           placeholder="e.g., Vessel Name" maxlength="255" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label" for="data-type">Data Type *</label>
+                                    <select id="data-type" name="data_type" class="form-control" required onchange="onDataTypeChange()">
+                                        <option value="">Select Type</option>
+                                        {{range .data_types}}
+                                        <option value="{{.value}}">{{.label}}</option>
+                                        {{end}}
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label" for="field-group">Field Group</label>
+                                    <input type="text" id="field-group" name="field_group" class="form-control" 
+                                           placeholder="e.g., Basic Info" maxlength="100">
+                                </div>
+                            </div>
+                            <div class="form-col">
+                                <div class="form-group">
+                                    <label class="form-label" for="sort-order">Sort Order</label>
+                                    <input type="number" id="sort-order" name="sort_order" class="form-control" 
+                                           value="10" min="0" max="999">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Type Specific Options -->
+                <div class="panel" style="margin-bottom: 10px;">
+                    <div class="panel-header">Data Type Options</div>
+                    <div class="panel-body" style="padding: 10px;">
+                        <!-- String/Text Options -->
+                        <div id="string-options" class="type-options" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-col">
+                                    <div class="form-group">
+                                        <label class="form-label" for="max-length">Maximum Length</label>
+                                        <input type="number" id="max-length" name="max_length" class="form-control" 
+                                               min="1" max="65535" placeholder="255">
+                                    </div>
+                                </div>
+                                <div class="form-col-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="default-value">Default Value</label>
+                                        <input type="text" id="default-value" name="default_value" class="form-control" 
+                                               placeholder="Optional default value">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Number Options -->
+                        <div id="number-options" class="type-options" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-col">
+                                    <div class="form-group">
+                                        <label class="form-label" for="decimal-places">Decimal Places</label>
+                                        <input type="number" id="decimal-places" name="decimal_places" class="form-control" 
+                                               min="0" max="10" value="2">
+                                    </div>
+                                </div>
+                                <div class="form-col-2">
+                                    <div class="form-group">
+                                        <label class="form-label" for="number-default">Default Value</label>
+                                        <input type="number" id="number-default" class="form-control" 
+                                               placeholder="Optional default number">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Lookup Options -->
+                        <div id="lookup-options" class="type-options" style="display: none;">
+                            <div class="form-row">
+                                <div class="form-col">
+                                    <div class="form-group">
+                                        <label class="form-label" for="lookup-entity">Lookup Entity *</label>
+                                        <select id="lookup-entity" name="lookup_entity_id" class="form-control">
+                                            <option value="">Select Entity</option>
+                                            {{range .lookup_entities}}
+                                            <option value="{{.ID}}">{{.EntityName}}</option>
+                                            {{end}}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="form-col">
+                                    <div class="form-group">
+                                        <label class="form-label" for="lookup-display-field">Display Field</label>
+                                        <input type="text" id="lookup-display-field" name="lookup_display_field" class="form-control" 
+                                               placeholder="field_name">
+                                        <small style="font-size: 9px; color: #666;">Field to show in dropdown</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field Properties -->
+                <div class="panel" style="margin-bottom: 10px;">
+                    <div class="panel-header">Field Properties</div>
+                    <div class="panel-body" style="padding: 8px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; font-size: 11px;">
+                            <label style="display: flex; align-items: center; gap: 5px;">
+                                <input type="checkbox" id="is-required" name="is_required">
+                                <span>Required Field</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 5px;">
+                                <input type="checkbox" id="is-unique" name="is_unique">
+                                <span>Unique Values</span>
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 5px;">
+                                <input type="checkbox" id="is-indexed" name="is_indexed">
+                                <span>Create Index</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Help & Validation -->
+                <div class="panel">
+                    <div class="panel-header">Help & Validation</div>
+                    <div class="panel-body" style="padding: 10px;">
+                        <div class="form-group">
+                            <label class="form-label" for="help-text">Help Text</label>
+                            <textarea id="help-text" name="help_text" class="form-control" 
+                                      placeholder="Help text to guide users when filling this field" 
+                                      rows="2" style="resize: vertical;"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button onclick="closeFieldModal()" class="btn">Cancel</button>
+            <button onclick="saveField()" class="btn btn-primary" id="save-field-btn">
+                <span class="normal-text">Save Field</span>
+                <span class="loading-text" style="display: none;"><span class="spinner"></span>Saving...</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .spinner {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 1px solid #f3f3f3;
+        border-top: 1px solid #0073e6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-right: 4px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .type-options {
+        transition: all 0.3s ease;
+    }
+
+    .data-type-badge {
+        text-transform: uppercase;
+    }
+
+    .field-row-system {
+        background-color: #f8f9fa !important;
+    }
+
+    .field-row-system td {
+        font-style: italic;
+        color: #666;
+    }
+</style>
+
+<script>
+    let editingFieldId = null;
+    const entityId = {{.entity.ID}};
+
+    function createField() {
+        editingFieldId = null;
+        document.getElementById('field-modal-title').textContent = 'Add Field';
+        document.getElementById('field-form').reset();
+        document.getElementById('field-id').value = '';
+        document.getElementById('sort-order').value = getNextSortOrder();
+        hideAllTypeOptions();
+        document.getElementById('field-modal').style.display = 'block';
+        document.getElementById('field-code').focus();
+    }
+
+    function editField(fieldId) {
+        editingFieldId = fieldId;
+        document.getElementById('field-modal-title').textContent = 'Edit Field';
+        
+        // Load field data via API or from table
+        // For now, we'll extract from the table row
+        const row = document.getElementById('field-' + fieldId);
+        if (!row) return;
+        
+        // This is simplified - in production, fetch via API
+        const cells = row.cells;
+        document.getElementById('field-code').value = cells[1].querySelector('code').textContent.trim();
+        document.getElementById('field-name').value = cells[2].querySelector('div').textContent.trim();
+        
+        document.getElementById('field-modal').style.display = 'block';
+    }
+
+    function deleteField(fieldId, fieldName) {
+        if (!confirm(`Are you sure you want to delete the field "${fieldName}"?\n\nThis action cannot be undone and may affect existing data.`)) {
+            return;
+        }
+
+        apiRequest('DELETE', `/admin/fields/${fieldId}`, null, function(status, response) {
+            if (status >= 200 && status < 300 && response.success) {
+                document.getElementById('field-' + fieldId).remove();
+            } else {
+                alert('Error: ' + (response.message || 'Failed to delete field'));
+            }
+        });
+    }
+
+    function closeFieldModal() {
+        document.getElementById('field-modal').style.display = 'none';
+        editingFieldId = null;
+    }
+
+    function saveField() {
+        const form = document.getElementById('field-form');
+        const saveBtn = document.getElementById('save-field-btn');
+        
+        // Validate required fields
+        const fieldCode = document.getElementById('field-code').value.trim();
+        const fieldName = document.getElementById('field-name').value.trim();
+        const dataType = document.getElementById('data-type').value;
+        
+        if (!fieldCode || !fieldName || !dataType) {
+            alert('Please fill in all required fields');
+            return;
+        }
+
+        // Validate lookup fields
+        if (dataType === 'lookup') {
+            const lookupEntity = document.getElementById('lookup-entity').value;
+            if (!lookupEntity) {
+                alert('Please select a lookup entity for lookup fields');
+                return;
+            }
+        }
+
+        // Show loading state
+        saveBtn.disabled = true;
+        saveBtn.querySelector('.normal-text').style.display = 'none';
+        saveBtn.querySelector('.loading-text').style.display = 'inline';
+
+        // Prepare data
+        const data = {
+            field_code: fieldCode.toUpperCase(),
+            field_name: fieldName,
+            data_type: dataType,
+            max_length: parseInt(document.getElementById('max-length').value) || null,
+            decimal_places: parseInt(document.getElementById('decimal-places').value) || null,
+            is_required: document.getElementById('is-required').checked,
+            is_unique: document.getElementById('is-unique').checked,
+            is_indexed: document.getElementById('is-indexed').checked,
+            default_value: document.getElementById('default-value').value || document.getElementById('number-default').value,
+            lookup_entity_id: parseInt(document.getElementById('lookup-entity').value) || null,
+            lookup_display_field: document.getElementById('lookup-display-field').value,
+            help_text: document.getElementById('help-text').value,
+            field_group: document.getElementById('field-group').value,
+            sort_order: parseInt(document.getElementById('sort-order').value) || 0
+        };
+
+        // Submit via API
+        const method = editingFieldId ? 'PUT' : 'POST';
+        const url = editingFieldId ? `/admin/fields/${editingFieldId}` : `/admin/entities/${entityId}/fields`;
+
+        apiRequest(method, url, data, function(status, response) {
+            // Reset button state
+            saveBtn.disabled = false;
+            saveBtn.querySelector('.normal-text').style.display = 'inline';
+            saveBtn.querySelector('.loading-text').style.display = 'none';
+
+            if (status >= 200 && status < 300 && response.success) {
+                closeFieldModal();
+                window.location.reload(); // Refresh the page
+            } else {
+                alert('Error: ' + (response.message || 'Failed to save field'));
+            }
+        });
+    }
+
+    function onDataTypeChange() {
+        const dataType = document.getElementById('data-type').value;
+        hideAllTypeOptions();
+
+        switch(dataType) {
+            case 'string':
+            case 'text':
+                document.getElementById('string-options').style.display = 'block';
+                break;
+            case 'number':
+            case 'decimal':
+                document.getElementById('number-options').style.display = 'block';
+                break;
+            case 'lookup':
+                document.getElementById('lookup-options').style.display = 'block';
+                break;
+        }
+    }
+
+    function hideAllTypeOptions() {
+        document.querySelectorAll('.type-options').forEach(option => {
+            option.style.display = 'none';
+        });
+    }
+
+    function getNextSortOrder() {
+        const rows = document.querySelectorAll('#fields-tbody tr');
+        let maxOrder = 0;
+        rows.forEach(row => {
+            const order = parseInt(row.cells[0].textContent.trim()) || 0;
+            if (order > maxOrder) maxOrder = order;
+        });
+        return maxOrder + 10;
+    }
+
+    function reorderFields() {
+        alert('Field reordering functionality will be implemented with drag-and-drop interface.');
+    }
+
+    // Auto-generate field code from field name
+    document.addEventListener('DOMContentLoaded', function() {
+        const fieldCodeInput = document.getElementById('field-code');
+        const fieldNameInput = document.getElementById('field-name');
+        
+        fieldCodeInput.addEventListener('input', function() {
+            this.value = this.value.toUpperCase().replace(/[^A-Z0-9_]/g, '');
+        });
+
+        fieldNameInput.addEventListener('input', function() {
+            if (!editingFieldId && !fieldCodeInput.value) {
+                const code = this.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9\s]/g, '')
+                    .replace(/\s+/g, '_')
+                    .substring(0, 30);
+                fieldCodeInput.value = code;
+            }
+        });
+
+        // Handle form submission with Enter key
+        document.getElementById('field-form').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                saveField();
+            }
+        });
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeFieldModal();
+            }
+        });
+
+        // Mark system fields as read-only
+        const systemFields = ['ID', 'CREATED_AT', 'UPDATED_AT'];
+        systemFields.forEach(fieldCode => {
+            const rows = document.querySelectorAll('#fields-tbody tr');
+            rows.forEach(row => {
+                const codeCell = row.cells[1].querySelector('code');
+                if (codeCell && codeCell.textContent.trim() === fieldCode) {
+                    row.classList.add('field-row-system');
+                }
+            });
+        });
+    });
+
+    // AJAX helper function
+    function apiRequest(method, url, data, callback) {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 4) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    callback(xhr.status, response);
+                } catch (e) {
+                    callback(xhr.status, { success: false, message: 'Invalid response' });
+                }
+            }
+        };
+        
+        if (data) {
+            xhr.send(JSON.stringify(data));
+        } else {
+            xhr.send();
+        }
+    }
+</script>
+{{end}}

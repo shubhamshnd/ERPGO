@@ -1,0 +1,345 @@
+{{template "layout.html" .}}
+
+{{define "content"}}
+<div style="height: 100%; display: flex; flex-direction: column;">
+    <!-- Toolbar -->
+    <div class="toolbar">
+        <div class="toolbar-left">
+            <h2 style="font-size: 14px; margin: 0;">Module Management</h2>
+            <span style="font-size: 10px; color: #666;">({{len .modules}} modules)</span>
+        </div>
+        <div class="toolbar-right">
+            <button onclick="createModule()" class="btn btn-primary btn-sm">
+                <span style="font-size: 10px;">➕</span> New Module
+            </button>
+            <button onclick="refreshModules()" class="btn btn-sm">
+                <span style="font-size: 10px;">🔄</span> Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Modules Table -->
+    <div style="flex: 1; overflow-y: auto;">
+        {{if .modules}}
+        <table class="table">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Code</th>
+                    <th style="width: 200px;">Name</th>
+                    <th>Description</th>
+                    <th style="width: 60px;">Icon</th>
+                    <th style="width: 50px;">Color</th>
+                    <th style="width: 50px;">Order</th>
+                    <th style="width: 60px;">Status</th>
+                    <th style="width: 120px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .modules}}
+                <tr id="module-{{.ID}}">
+                    <td>
+                        <code style="background: #f5f5f5; padding: 1px 3px; font-size: 10px;">{{.ModuleCode}}</code>
+                    </td>
+                    <td>
+                        <div style="font-weight: bold; font-size: 11px;">{{.ModuleName}}</div>
+                    </td>
+                    <td>
+                        <div style="font-size: 10px; color: #666; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            {{if .Description}}{{.Description}}{{else}}<em>No description</em>{{end}}
+                        </div>
+                    </td>
+                    <td style="text-align: center;">
+                        <span style="font-size: 14px;">{{if .Icon}}📊{{else}}📁{{end}}</span>
+                    </td>
+                    <td style="text-align: center;">
+                        <div style="width: 20px; height: 12px; background: {{.Color}}; border-radius: 2px; margin: 0 auto;"></div>
+                    </td>
+                    <td style="text-align: center;">
+                        <span style="font-size: 10px;">{{.SortOrder}}</span>
+                    </td>
+                    <td style="text-align: center;">
+                        {{if .IsActive}}
+                        <span class="status-active" style="font-size: 10px;">Active</span>
+                        {{else}}
+                        <span class="status-inactive" style="font-size: 10px;">Inactive</span>
+                        {{end}}
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 2px;">
+                            <button onclick="editModule({{.ID}})" class="btn btn-sm" title="Edit Module">
+                                <span style="font-size: 9px;">✏️</span>
+                            </button>
+                            <a href="/admin/entities?module={{.ID}}" class="btn btn-sm" title="View Entities">
+                                <span style="font-size: 9px;">📋</span>
+                            </a>
+                            <button onclick="toggleModule({{.ID}}, {{.IsActive}})" class="btn btn-sm" title="{{if .IsActive}}Deactivate{{else}}Activate{{end}}">
+                                <span style="font-size: 9px;">{{if .IsActive}}⏸️{{else}}▶️{{end}}</span>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        {{else}}
+        <div style="text-align: center; padding: 40px; color: #666;">
+            <div style="font-size: 24px; margin-bottom: 10px;">📁</div>
+            <h3 style="font-size: 14px; margin-bottom: 5px;">No Modules Found</h3>
+            <p style="font-size: 11px; margin-bottom: 15px;">Create your first module to get started with the ERP system.</p>
+            <button onclick="createModule()" class="btn btn-primary">Create First Module</button>
+        </div>
+        {{end}}
+    </div>
+</div>
+
+<!-- Module Form Modal -->
+<div id="module-modal" class="modal-overlay">
+    <div class="modal" style="width: 500px;">
+        <div class="modal-header">
+            <span id="module-modal-title">Create Module</span>
+            <button onclick="closeModuleModal()" style="float: right; background: none; border: none; font-size: 16px; cursor: pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="module-form">
+                <input type="hidden" id="module-id" name="id">
+                
+                <div class="form-row">
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label class="form-label" for="module-code">Module Code *</label>
+                            <input type="text" id="module-code" name="module_code" class="form-control" 
+                                   placeholder="e.g., VESSEL_OPS" maxlength="50" required
+                                   style="text-transform: uppercase;">
+                            <small style="font-size: 9px; color: #666;">Unique identifier (A-Z, 0-9, _)</small>
+                        </div>
+                    </div>
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label class="form-label" for="sort-order">Sort Order</label>
+                            <input type="number" id="sort-order" name="sort_order" class="form-control" 
+                                   value="0" min="0" max="999">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="module-name">Module Name *</label>
+                    <input type="text" id="module-name" name="module_name" class="form-control" 
+                           placeholder="e.g., Vessel Operations" maxlength="255" required>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="description">Description</label>
+                    <textarea id="description" name="description" class="form-control" 
+                              placeholder="Brief description of what this module handles" 
+                              rows="2" style="resize: vertical;"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label class="form-label" for="icon">Icon</label>
+                            <input type="text" id="icon" name="icon" class="form-control" 
+                                   placeholder="sap-icon://flight" maxlength="100">
+                            <small style="font-size: 9px; color: #666;">SAP UI5 icon name</small>
+                        </div>
+                    </div>
+                    <div class="form-col">
+                        <div class="form-group">
+                            <label class="form-label" for="color">Color</label>
+                            <input type="color" id="color" name="color" class="form-control" 
+                                   value="#0073e6" style="height: 25px;">
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button onclick="closeModuleModal()" class="btn">Cancel</button>
+            <button onclick="saveModule()" class="btn btn-primary" id="save-module-btn">
+                <span class="normal-text">Save Module</span>
+                <span class="loading-text" style="display: none;"><span class="spinner"></span>Saving...</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .spinner {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 1px solid #f3f3f3;
+        border-top: 1px solid #0073e6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-right: 4px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+
+<script>
+    let editingModuleId = null;
+
+    function createModule() {
+        editingModuleId = null;
+        document.getElementById('module-modal-title').textContent = 'Create Module';
+        document.getElementById('module-form').reset();
+        document.getElementById('module-id').value = '';
+        document.getElementById('color').value = '#0073e6';
+        document.getElementById('module-modal').style.display = 'block';
+        document.getElementById('module-code').focus();
+    }
+
+    function editModule(moduleId) {
+        editingModuleId = moduleId;
+        document.getElementById('module-modal-title').textContent = 'Edit Module';
+        
+        // Get module data from the table row
+        const row = document.getElementById('module-' + moduleId);
+        if (!row) return;
+        
+        // This is a simplified approach - in production, fetch via API
+        const cells = row.cells;
+        document.getElementById('module-code').value = cells[0].textContent.trim();
+        document.getElementById('module-name').value = cells[1].querySelector('div').textContent.trim();
+        document.getElementById('sort-order').value = cells[5].textContent.trim();
+        
+        document.getElementById('module-modal').style.display = 'block';
+    }
+
+    function closeModuleModal() {
+        document.getElementById('module-modal').style.display = 'none';
+        editingModuleId = null;
+    }
+
+    function saveModule() {
+        const form = document.getElementById('module-form');
+        const formData = new FormData(form);
+        const saveBtn = document.getElementById('save-module-btn');
+        
+        // Validate required fields
+        const moduleCode = document.getElementById('module-code').value.trim();
+        const moduleName = document.getElementById('module-name').value.trim();
+        
+        if (!moduleCode || !moduleName) {
+            alert('Please fill in all required fields');
+            return;
+        }
+
+        // Show loading state
+        saveBtn.disabled = true;
+        saveBtn.querySelector('.normal-text').style.display = 'none';
+        saveBtn.querySelector('.loading-text').style.display = 'inline';
+
+        // Prepare data
+        const data = {
+            module_code: moduleCode.toUpperCase(),
+            module_name: moduleName,
+            description: document.getElementById('description').value,
+            icon: document.getElementById('icon').value,
+            color: document.getElementById('color').value,
+            sort_order: parseInt(document.getElementById('sort-order').value) || 0
+        };
+
+        // Submit via API
+        const method = editingModuleId ? 'PUT' : 'POST';
+        const url = editingModuleId ? `/admin/modules/${editingModuleId}` : '/admin/modules';
+
+        apiRequest(method, url, data, function(status, response) {
+            // Reset button state
+            saveBtn.disabled = false;
+            saveBtn.querySelector('.normal-text').style.display = 'inline';
+            saveBtn.querySelector('.loading-text').style.display = 'none';
+
+            if (status >= 200 && status < 300 && response.success) {
+                closeModuleModal();
+                window.location.reload(); // Refresh the page
+            } else {
+                alert('Error: ' + (response.message || 'Failed to save module'));
+            }
+        });
+    }
+
+    function toggleModule(moduleId, isActive) {
+        const action = isActive ? 'deactivate' : 'activate';
+        const message = `Are you sure you want to ${action} this module?`;
+        
+        if (!confirm(message)) return;
+
+        // This would typically make an API call to toggle the module status
+        console.log(`Toggle module ${moduleId} to ${!isActive}`);
+        
+        // For now, just show a placeholder
+        alert(`Module ${action} functionality will be implemented in the API handlers.`);
+    }
+
+    function refreshModules() {
+        window.location.reload();
+    }
+
+    // Auto-uppercase module code as user types
+    document.addEventListener('DOMContentLoaded', function() {
+        const moduleCodeInput = document.getElementById('module-code');
+        moduleCodeInput.addEventListener('input', function() {
+            this.value = this.value.toUpperCase().replace(/[^A-Z0-9_]/g, '');
+        });
+
+        // Auto-generate module code from module name
+        const moduleNameInput = document.getElementById('module-name');
+        moduleNameInput.addEventListener('input', function() {
+            if (!editingModuleId && !moduleCodeInput.value) {
+                const code = this.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9\s]/g, '')
+                    .replace(/\s+/g, '_')
+                    .substring(0, 20);
+                moduleCodeInput.value = code;
+            }
+        });
+
+        // Handle form submission with Enter key
+        document.getElementById('module-form').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') {
+                e.preventDefault();
+                saveModule();
+            }
+        });
+
+        // Close modal with Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeModuleModal();
+            }
+        });
+    });
+
+    // AJAX helper function (defined here since it's used in multiple templates)
+    function apiRequest(method, url, data, callback) {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 4) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    callback(xhr.status, response);
+                } catch (e) {
+                    callback(xhr.status, { success: false, message: 'Invalid response' });
+                }
+            }
+        };
+        
+        if (data) {
+            xhr.send(JSON.stringify(data));
+        } else {
+            xhr.send();
+        }
+    }
+</script>
+{{end}}

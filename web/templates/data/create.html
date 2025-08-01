@@ -1,0 +1,563 @@
+{{template "layout.html" .}}
+
+{{define "content"}}
+<div style="height: 100%; display: flex; flex-direction: column;">
+    <!-- Header with Navigation -->
+    <div style="background: white; border: 1px solid #e0e0e0; padding: 8px 15px; margin-bottom: 10px; border-radius: 2px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <div style="font-size: 10px; color: #666; margin-bottom: 2px;">
+                    <a href="/data/{{.entity.EntityCode}}" style="color: #0073e6; text-decoration: none;">{{.entity.GetDisplayName}}</a> > Create New
+                </div>
+                <div style="font-size: 14px; font-weight: bold;">Create {{.entity.GetDisplayName}}</div>
+            </div>
+            <div>
+                <a href="/data/{{.entity.EntityCode}}" class="btn btn-sm">← Back to List</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Form Container -->
+    <div style="flex: 1; overflow-y: auto;">
+        <form id="record-form" style="max-width: 100%;">
+            {{if eq .form.LayoutType "tabs"}}
+            <!-- Tab Layout -->
+            <div class="tabs">
+                <ul class="tab-list">
+                    {{range $index, $section := .form.Sections}}
+                    <li class="tab-item {{if eq $index 0}}active{{end}}" onclick="showTab('tab-{{$section.ID}}')">
+                        {{$section.SectionName}}
+                    </li>
+                    {{end}}
+                </ul>
+            </div>
+
+            {{range $index, $section := .form.Sections}}
+            <div id="tab-{{$section.ID}}" class="tab-content {{if eq $index 0}}active{{end}}">
+                <div class="panel">
+                    <div class="panel-body">
+                        {{template "field-grid" dict "section" $section "form" $.form "lookup_data" $.lookup_data}}
+                    </div>
+                </div>
+            </div>
+            {{end}}
+
+            {{else}}
+            <!-- Single Column or Two Column Layout -->
+            {{range .form.Sections}}
+            <div class="panel" style="margin-bottom: 10px;">
+                <div class="panel-header">{{.SectionName}}</div>
+                <div class="panel-body">
+                    {{template "field-grid" dict "section" . "form" $.form "lookup_data" $.lookup_data}}
+                </div>
+            </div>
+            {{end}}
+            {{end}}
+
+            <!-- Form Actions -->
+            <div style="background: white; border-top: 1px solid #e0e0e0; padding: 10px; margin-top: 10px; position: sticky; bottom: 0;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div style="font-size: 10px; color: #666;">
+                        Fields marked with <span style="color: #dc3545;">*</span> are required
+                    </div>
+                    <div style="display: flex; gap: 10px;">
+                        <button type="button" onclick="cancelCreate()" class="btn">Cancel</button>
+                        <button type="button" onclick="saveAndNew()" class="btn">Save & New</button>
+                        <button type="submit" class="btn btn-primary" id="save-btn">
+                            <span class="normal-text">Save {{.entity.GetDisplayName}}</span>
+                            <span class="loading-text" style="display: none;"><span class="spinner"></span>Saving...</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{define "field-grid"}}
+<div style="display: grid; grid-template-columns: {{if eq .section.Columns 2}}1fr 1fr{{else}}1fr{{end}}; gap: 15px;">
+    {{range .form.FieldLayouts}}
+    {{if and .IsVisible (eq .SectionID .section.ID)}}
+    <div class="form-group" style="grid-column: span {{.ColumnSpan}};">
+        <label class="form-label" for="field-{{.Field.FieldCode}}">
+            {{if .FieldLabel}}{{.FieldLabel}}{{else}}{{.Field.FieldName}}{{end}}
+            {{if or .IsRequired .Field.IsRequired}}<span style="color: #dc3545;">*</span>{{end}}
+        </label>
+
+        {{if eq .Field.DataType "string"}}
+        <input type="text" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               maxlength="{{if .Field.MaxLength}}{{.Field.MaxLength}}{{else}}255{{end}}"
+               value="{{.Field.DefaultValue}}"
+               placeholder="{{.Placeholder}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+
+        {{else if eq .Field.DataType "text"}}
+        <textarea id="field-{{.Field.FieldCode}}" 
+                  name="{{.Field.FieldCode}}" 
+                  class="form-control" 
+                  rows="3"
+                  maxlength="{{if .Field.MaxLength}}{{.Field.MaxLength}}{{else}}1000{{end}}"
+                  placeholder="{{.Placeholder}}"
+                  {{if or .IsRequired .Field.IsRequired}}required{{end}}
+                  {{if .IsReadonly}}readonly{{end}}>{{.Field.DefaultValue}}</textarea>
+
+        {{else if eq .Field.DataType "number"}}
+        <input type="number" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               value="{{.Field.DefaultValue}}"
+               placeholder="{{.Placeholder}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+
+        {{else if eq .Field.DataType "decimal"}}
+        <input type="number" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               step="{{if .Field.DecimalPlaces}}0.{{repeat "0" .Field.DecimalPlaces}}1{{else}}0.01{{end}}"
+               value="{{.Field.DefaultValue}}"
+               placeholder="{{.Placeholder}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+
+        {{else if eq .Field.DataType "date"}}
+        <input type="date" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               value="{{.Field.DefaultValue}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+
+        {{else if eq .Field.DataType "datetime"}}
+        <input type="datetime-local" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               value="{{.Field.DefaultValue}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+
+        {{else if eq .Field.DataType "boolean"}}
+        <label style="display: flex; align-items: center; gap: 5px; margin-top: 5px;">
+            <input type="checkbox" 
+                   id="field-{{.Field.FieldCode}}" 
+                   name="{{.Field.FieldCode}}" 
+                   value="true"
+                   {{if eq .Field.DefaultValue "true"}}checked{{end}}
+                   {{if .IsReadonly}}disabled{{end}}>
+            <span style="font-size: 11px;">Yes</span>
+        </label>
+
+        {{else if eq .Field.DataType "lookup"}}
+        <select id="field-{{.Field.FieldCode}}" 
+                name="{{.Field.FieldCode}}" 
+                class="form-control"
+                {{if or .IsRequired .Field.IsRequired}}required{{end}}
+                {{if .IsReadonly}}disabled{{end}}>
+            <option value="">Select {{.Field.FieldName}}</option>
+            {{$fieldCode := .Field.FieldCode}}
+            {{range (index $.lookup_data $fieldCode)}}
+            <option value="{{.value}}">{{.label}}</option>
+            {{end}}
+        </select>
+
+        {{else}}
+        <input type="text" 
+               id="field-{{.Field.FieldCode}}" 
+               name="{{.Field.FieldCode}}" 
+               class="form-control" 
+               value="{{.Field.DefaultValue}}"
+               placeholder="{{.Placeholder}}"
+               {{if or .IsRequired .Field.IsRequired}}required{{end}}
+               {{if .IsReadonly}}readonly{{end}}>
+        {{end}}
+
+        {{if .HelpText}}
+        <small style="font-size: 9px; color: #666; display: block; margin-top: 2px;">{{.HelpText}}</small>
+        {{else if .Field.HelpText}}
+        <small style="font-size: 9px; color: #666; display: block; margin-top: 2px;">{{.Field.HelpText}}</small>
+        {{end}}
+    </div>
+    {{end}}
+    {{end}}
+</div>
+{{end}}
+
+<style>
+    .spinner {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 1px solid #f3f3f3;
+        border-top: 1px solid #0073e6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-right: 4px;
+    }
+
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+
+    .form-control:invalid {
+        border-color: #dc3545;
+        box-shadow: 0 0 0 1px #dc3545;
+    }
+
+    .form-control:valid {
+        border-color: #28a745;
+    }
+
+    .form-group.error .form-control {
+        border-color: #dc3545;
+    }
+
+    .form-group.error .form-label {
+        color: #dc3545;
+    }
+
+    .field-error {
+        color: #dc3545;
+        font-size: 9px;
+        margin-top: 2px;
+        display: block;
+    }
+</style>
+
+<script>
+    const entityCode = '{{.entity.EntityCode}}';
+    let isSubmitting = false;
+
+    function cancelCreate() {
+        if (hasUnsavedChanges()) {
+            if (!confirm('You have unsaved changes. Are you sure you want to cancel?')) {
+                return;
+            }
+        }
+        window.location.href = `/data/${entityCode}`;
+    }
+
+    function saveAndNew() {
+        submitForm(true);
+    }
+
+    function hasUnsavedChanges() {
+        const form = document.getElementById('record-form');
+        const formData = new FormData(form);
+        
+        // Check if any field has a value
+        for (let [key, value] of formData.entries()) {
+            if (value && value.trim() !== '') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function submitForm(saveAndNew = false) {
+        if (isSubmitting) return;
+
+        const form = document.getElementById('record-form');
+        const saveBtn = document.getElementById('save-btn');
+        
+        // Validate form
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        // Show loading state
+        isSubmitting = true;
+        saveBtn.disabled = true;
+        saveBtn.querySelector('.normal-text').style.display = 'none';
+        saveBtn.querySelector('.loading-text').style.display = 'inline';
+
+        // Collect form data
+        const formData = new FormData(form);
+        const data = {};
+        
+        for (let [key, value] of formData.entries()) {
+            // Handle different field types
+            const field = document.getElementById('field-' + key);
+            if (!field) continue;
+
+            if (field.type === 'checkbox') {
+                data[key] = field.checked;
+            } else if (field.type === 'number') {
+                data[key] = value ? parseFloat(value) : null;
+            } else if (field.type === 'date' || field.type === 'datetime-local') {
+                data[key] = value ? new Date(value).toISOString() : null;
+            } else {
+                data[key] = value || null;
+            }
+        }
+
+        // Submit via API
+        apiRequest('POST', `/data/${entityCode}`, data, function(status, response) {
+            // Reset button state
+            isSubmitting = false;
+            saveBtn.disabled = false;
+            saveBtn.querySelector('.normal-text').style.display = 'inline';
+            saveBtn.querySelector('.loading-text').style.display = 'none';
+
+            if (status >= 200 && status < 300 && response.success) {
+                if (saveAndNew) {
+                    // Clear form for new entry
+                    form.reset();
+                    showNotification('Record saved successfully! Ready for next entry.', 'success');
+                    
+                    // Focus on first field
+                    const firstField = form.querySelector('input, select, textarea');
+                    if (firstField) firstField.focus();
+                } else {
+                    // Redirect to list or view
+                    window.location.href = `/data/${entityCode}`;
+                }
+            } else {
+                showNotification('Error: ' + (response.message || 'Failed to save record'), 'error');
+                
+                // Show field-specific errors if available
+                if (response.errors) {
+                    showFieldErrors(response.errors);
+                }
+            }
+        });
+    }
+
+    function showFieldErrors(errors) {
+        // Clear previous errors
+        document.querySelectorAll('.field-error').forEach(error => error.remove());
+        document.querySelectorAll('.form-group.error').forEach(group => group.classList.remove('error'));
+
+        // Show new errors
+        errors.forEach(error => {
+            if (error.field) {
+                const fieldGroup = document.getElementById('field-' + error.field)?.closest('.form-group');
+                if (fieldGroup) {
+                    fieldGroup.classList.add('error');
+                    const errorMsg = document.createElement('small');
+                    errorMsg.className = 'field-error';
+                    errorMsg.textContent = error.message;
+                    fieldGroup.appendChild(errorMsg);
+                }
+            }
+        });
+    }
+
+    function showNotification(message, type = 'info') {
+        // Create notification element
+        const notification = document.createElement('div');
+        notification.style.cssText = `
+            position: fixed; top: 50px; right: 20px; z-index: 1000;
+            padding: 8px 12px; border-radius: 4px; font-size: 11px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            animation: slideIn 0.3s ease-out;
+        `;
+        
+        if (type === 'success') {
+            notification.style.background = '#d4edda';
+            notification.style.color = '#155724';
+            notification.style.border = '1px solid #c3e6cb';
+        } else if (type === 'error') {
+            notification.style.background = '#f8d7da';
+            notification.style.color = '#721c24';
+            notification.style.border = '1px solid #f5c6cb';
+        } else {
+            notification.style.background = '#d1ecf1';
+            notification.style.color = '#0c5460';
+            notification.style.border = '1px solid #bee5eb';
+        }
+        
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        
+        // Auto-remove after 5 seconds
+        setTimeout(() => {
+            notification.style.animation = 'slideOut 0.3s ease-in';
+            setTimeout(() => notification.remove(), 300);
+        }, 5000);
+    }
+
+    // Form validation and auto-save
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('record-form');
+        
+        // Handle form submission
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            submitForm(false);
+        });
+
+        // Auto-save to localStorage as user types (optional)
+        let autoSaveTimer;
+        form.addEventListener('input', function() {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => {
+                autoSaveForm();
+            }, 2000); // Auto-save after 2 seconds of inactivity
+        });
+
+        // Load auto-saved data if available
+        loadAutoSavedData();
+
+        // Set up field validation
+        setupFieldValidation();
+
+        // Focus on first field
+        const firstField = form.querySelector('input:not([readonly]):not([disabled]), select:not([disabled]), textarea:not([readonly]):not([disabled])');
+        if (firstField) {
+            firstField.focus();
+        }
+
+        // Warn about unsaved changes
+        window.addEventListener('beforeunload', function(e) {
+            if (hasUnsavedChanges() && !isSubmitting) {
+                e.preventDefault();
+                e.returnValue = '';
+                return '';
+            }
+        });
+    });
+
+    function autoSaveForm() {
+        const form = document.getElementById('record-form');
+        const formData = new FormData(form);
+        const data = {};
+        
+        for (let [key, value] of formData.entries()) {
+            data[key] = value;
+        }
+        
+        localStorage.setItem(`create_${entityCode}_autosave`, JSON.stringify(data));
+    }
+
+    function loadAutoSavedData() {
+        const autoSaved = localStorage.getItem(`create_${entityCode}_autosave`);
+        if (autoSaved) {
+            try {
+                const data = JSON.parse(autoSaved);
+                const hasData = Object.values(data).some(value => value && value.trim() !== '');
+                
+                if (hasData && confirm('Found auto-saved data. Would you like to restore it?')) {
+                    Object.entries(data).forEach(([key, value]) => {
+                        const field = document.getElementById('field-' + key);
+                        if (field) {
+                            if (field.type === 'checkbox') {
+                                field.checked = value === 'true';
+                            } else {
+                                field.value = value;
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                // Ignore invalid auto-save data
+            }
+        }
+    }
+
+    function clearAutoSave() {
+        localStorage.removeItem(`create_${entityCode}_autosave`);
+    }
+
+    function setupFieldValidation() {
+        // Add real-time validation for specific field types
+        const form = document.getElementById('record-form');
+        
+        // Email validation
+        form.querySelectorAll('input[type="email"]').forEach(field => {
+            field.addEventListener('blur', function() {
+                if (this.value && !this.value.includes('@')) {
+                    showFieldError(this, 'Please enter a valid email address');
+                } else {
+                    clearFieldError(this);
+                }
+            });
+        });
+
+        // Unique field validation (would need API call)
+        form.querySelectorAll('input[data-unique="true"]').forEach(field => {
+            field.addEventListener('blur', function() {
+                if (this.value) {
+                    validateUniqueField(this);
+                }
+            });
+        });
+    }
+
+    function showFieldError(field, message) {
+        clearFieldError(field);
+        const formGroup = field.closest('.form-group');
+        formGroup.classList.add('error');
+        
+        const errorMsg = document.createElement('small');
+        errorMsg.className = 'field-error';
+        errorMsg.textContent = message;
+        formGroup.appendChild(errorMsg);
+    }
+
+    function clearFieldError(field) {
+        const formGroup = field.closest('.form-group');
+        formGroup.classList.remove('error');
+        formGroup.querySelectorAll('.field-error').forEach(error => error.remove());
+    }
+
+    function validateUniqueField(field) {
+        // This would make an API call to check if the value is unique
+        // For now, just a placeholder
+        console.log('Validating unique field:', field.name, field.value);
+    }
+
+    // Clear auto-save when form is successfully submitted
+    function clearAutoSaveOnSuccess() {
+        clearAutoSave();
+    }
+
+    // AJAX helper function
+    function apiRequest(method, url, data, callback) {
+        const xhr = new XMLHttpRequest();
+        xhr.open(method, url, true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 4) {
+                try {
+                    const response = JSON.parse(xhr.responseText);
+                    callback(xhr.status, response);
+                } catch (e) {
+                    callback(xhr.status, { success: false, message: 'Invalid response' });
+                }
+            }
+        };
+        
+        if (data) {
+            xhr.send(JSON.stringify(data));
+        } else {
+            xhr.send();
+        }
+    }
+
+    // Add CSS for animations
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @keyframes slideOut {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(100%); opacity: 0; }
+        }
+    `;
+    document.head.appendChild(style);
+</script>
+{{end}}
